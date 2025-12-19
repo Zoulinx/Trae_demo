@@ -1,0 +1,9 @@
+streamlit
+torch
+torchvision
+transformers
+pillow
+numpy
+matplotlib
+streamlit-image-coordinates
+scikit-image
