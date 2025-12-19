@@ -12,6 +12,8 @@ except ImportError:
     Dinov3Model = None
     
 import json
+import heapq
+from skimage.transform import resize
 
 # Define standard DINOv3 configurations
 DINOV3_CONFIGS = {
@@ -339,9 +341,7 @@ def get_heatmap(model, processor, image, click_pos, device="cpu"):
     
     heatmap = heatmap.squeeze().cpu().numpy()
     
-import heapq
-import numpy as np
-from skimage.transform import resize
+    return heatmap
 
 def compute_shortest_path(heatmap, start_uv, end_uv):
     """
@@ -384,8 +384,9 @@ def compute_shortest_path(heatmap, start_uv, end_uv):
     # Normalize heatmap to 0-1 for cost calculation
     norm_map = (small_map + 1) / 2.0
     # Cost map: Low similarity = High cost
+    # Using power to punish low similarity areas more severely
     cost_map = 1.0 - norm_map
-    cost_map = cost_map ** 4 # Sharpen cost
+    cost_map = cost_map ** 4 
     
     # A* Algorithm
     queue = [(0, 0, (start_u, start_v))]
@@ -396,7 +397,7 @@ def compute_shortest_path(heatmap, start_uv, end_uv):
     found = False
     final_node = None
     
-    # Limit iterations to prevent infinite loops in bad maps
+    # Limit iterations to prevent infinite loops in disconnected maps
     max_iter = grid_w * grid_h * 4
     iter_count = 0
     
@@ -428,7 +429,7 @@ def compute_shortest_path(heatmap, start_uv, end_uv):
             if 0 <= nx < grid_w and 0 <= ny < grid_h:
                 dist = 1.414 if nx != cx and ny != cy else 1.0
                 terrain_cost = cost_map[ny, nx]
-                move_cost = dist * (1 + terrain_cost * 20) # Increased weight
+                move_cost = dist * (1 + terrain_cost * 20) 
                 
                 tentative_g = current_g + move_cost
                 
